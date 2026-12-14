@@ -9,42 +9,39 @@ import cv2
 import numpy as np
 
 from crackseg import Settings, staged_trace
-from crackseg.core import relative, long_regions, otsu
+from crackseg.core import long_regions
 from crackseg.data import save_png, read_gray
 from demo import phantom
 
 
-def compare(gray, exposure=40, span=70):
+def compare(gray, exposure=100, span=70):
     g = gray.copy()
     g[:, :g.shape[1]//2] = np.rint(g[:, :g.shape[1]//2]*(exposure/100.)).astype(np.uint8)
     z = staged_trace(g, Settings(span=span))
-    smooth = z["smooth"]
-    d = relative(smooth, cv2.blur(smooth, (61, 61), borderType=cv2.BORDER_REPLICATE))
-    mean = long_regions(d > otsu(d), span)
     strict = long_regions(z["strong"], span) & z["local"]
     vis = cv2.cvtColor(g, cv2.COLOR_GRAY2BGR)
     m = z["mask"]
     vis[m] = np.rint(.24*vis[m]+.76*np.array([183, 238, 10])).astype(np.uint8)
-    panels = [g, mean, z["dark"], strict, m, vis]
+    panels = [g, z["dark"], z["support"], strict, m, vis]
     return [255*p.astype(np.uint8) if p.dtype == bool else p for p in panels], z
 
 
 class Viewer:
     def __init__(self, root, filename=None):
         self.root = root
-        self.root.title("阴影下的表面裂缝分割")
+        self.root.title("路面裂缝分割")
         self.root.configure(bg="#f2f6fa")
         self.font = "Microsoft YaHei"
         self.pending = None
         self.frames = []
         self.span = tk.IntVar(value=70)
-        self.gain = tk.IntVar(value=40)
+        self.gain = tk.IntVar(value=100)
         self.scale = min(1., self.root.winfo_screenwidth()/1300,
                          self.root.winfo_screenheight()/895)
         self.w, self.h = round(390*self.scale), round(252*self.scale)
         header = tk.Frame(root, bg="#083d6c", padx=22, pady=14)
         header.pack(fill="x")
-        tk.Label(header, text="表面裂缝分割", font=(self.font, 17, "bold"),
+        tk.Label(header, text="路面裂缝分割", font=(self.font, 17, "bold"),
                  bg="#083d6c", fg="white").pack(side="left")
         self.source = tk.Label(header, bg="#083d6c", fg="#dcf7fa", font=(self.font,11))
         self.source.pack(side="right")
@@ -61,7 +58,7 @@ class Viewer:
                      bd=0, highlightthickness=0, command=self.schedule).pack(side="left")
         frame = tk.Frame(root, bg="#f2f6fa", padx=10, pady=5)
         frame.pack()
-        names = ["输入图像", "均值校正的误检", "相对暗度特征", "先用严格阈值筛选", "分阶段筛选结果", "预测叠加"]
+        names = ["输入图像", "相对暗度", "弱阈值连通域", "先严筛再判跨度", "分阶段筛选", "预测叠加"]
         for j, name in enumerate(names):
             r, c = 2*(j//3), j%3
             tk.Label(frame, text=name, font=(self.font,11,"bold"), bg="#f2f6fa",
@@ -95,7 +92,7 @@ class Viewer:
             h, w = img.shape[:2]
             r = min(self.w/w, self.h/h)
             sw, sh = max(1, round(w*r)), max(1, round(h*r))
-            interp = cv2.INTER_NEAREST if j in (1,3,4) else cv2.INTER_AREA
+            interp = cv2.INTER_NEAREST if j in (2,3,4) else cv2.INTER_AREA
             small = cv2.resize(img, (sw, sh), interpolation=interp)
             dx, dy = self.w-sw, self.h-sh
             pane = cv2.copyMakeBorder(small, dy//2, dy-dy//2, dx//2, dx-dx//2,
@@ -112,6 +109,7 @@ class Viewer:
                   filetypes=[("图像", "*.jpg *.jpeg *.png *.tif *.bmp"), ("全部文件", "*")])
         if name:
             try:
+                self.gain.set(100)
                 self.show(name)
             except Exception as exc:
                 messagebox.showerror("读图失败", str(exc))

@@ -111,6 +111,15 @@ class TestSegmentation(unittest.TestCase):
         self.assertFalse(tr["mask"][15,59])
         self.assertEqual(int(long_regions(tr["strong"],70).sum()), 0)
 
+    def test_path_relaxation_is_monotone_for_fixed_output(self):
+        from crackseg.staged import staged_trace, controls_v2
+        for image in (phantom()[0], np.random.default_rng(13).integers(
+                0, 256, size=(125, 250), dtype=np.uint8)):
+            v = dict(controls_v2(staged_trace(image)))
+            methods = ["strict_first", "no_weak", "staged", "no_span_v2"]
+            for a, b in zip(methods, methods[1:]):
+                self.assertFalse(np.any(v[a] & ~v[b]))
+
     def test_validation(self):
         with self.assertRaises(ValueError):
             segment(np.zeros((64,64,3), np.uint8))
