@@ -1,0 +1,25 @@
+{
+  "splits": [
+    "dev",
+    "hold",
+    "test",
+    "cfd"
+  ],
+  "images": 521,
+  "rows": 58157,
+  "settings": {
+    "background": 61,
+    "span": 70,
+    "quantile": 0.95,
+    "neighborhood": 21,
+    "half": 0.5,
+    "relaxation": 0.5
+  },
+  "python": "3.9.18",
+  "opencv": "4.10.0",
+  "numpy": "1.26.4",
+  "scipy": "1.13.1",
+  "workers": 4,
+  "opencv_threads": 1,
+  "opencl": false
+}

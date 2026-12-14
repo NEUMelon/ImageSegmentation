@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+.venv/
+*.py[cod]
+.vscode/
+data/
+outputs/
+dist/
+*.docx
+*.pptx
+*.pdf
+Thumbs.db
+.DS_Store
