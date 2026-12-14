@@ -1,0 +1,8 @@
+{
+  "seed": 20261214,
+  "bootstrap_draws": 10000,
+  "unit": "filename group",
+  "interval": "paired percentile for mean per-image IoU difference, percentage points",
+  "sign": "staged minus method",
+  "multiplicity_adjusted": false
+}

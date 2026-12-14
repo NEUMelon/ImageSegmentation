@@ -89,6 +89,28 @@ class TestSegmentation(unittest.TestCase):
         codes, weights = bootstrap(["a", "a", "b"])
         np.testing.assert_allclose(weights @ np.bincount(codes), 1)
 
+    def test_weak_paths_do_not_become_final_pixels(self):
+        from crackseg.staged import staged_trace, controls_v2
+        from diagnose import reconstruct
+        for light in LIGHTS:
+            tr = staged_trace(illuminate(phantom()[0], light))
+            a = dict(controls_v2(tr))
+            self.assertFalse((a["strict_first"] & ~tr["mask"]).any())
+            self.assertFalse((tr["mask"] & ~tr["strong"]).any())
+            self.assertFalse((tr["mask"] & ~reconstruct(tr["path"], tr["strong"])).any())
+
+    def test_bridge_is_evidence_only(self):
+        from crackseg.staged import readout
+        score = np.zeros((31, 120), np.uint8)
+        score[15, 10:110] = 190
+        score[15, 59:61] = 45
+        f = dict(dark=score, t_otsu=50, t_texture=10)
+        tr = readout(f)
+        self.assertEqual(int(tr["support"].sum()), 100)
+        self.assertEqual(int(tr["mask"].sum()), 98)
+        self.assertFalse(tr["mask"][15,59])
+        self.assertEqual(int(long_regions(tr["strong"],70).sum()), 0)
+
     def test_validation(self):
         with self.assertRaises(ValueError):
             segment(np.zeros((64,64,3), np.uint8))

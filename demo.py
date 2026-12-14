@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from crackseg import Settings, trace
+from crackseg.staged import staged_trace
 from crackseg.data import LIGHTS, illuminate, read_gray, save_png
 
 
@@ -29,6 +30,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path, nargs="?")
     parser.add_argument("--light", choices=LIGHTS, default="original")
+    parser.add_argument("--method", choices=["staged","first"], default="staged")
     parser.add_argument("--out", type=Path, default=Path("outputs/demo"))
     parser.add_argument("--span", type=int, default=70, help="minimum bounding-box span in px")
     parser.add_argument("--window", type=int, default=61, help="odd median window in px")
@@ -42,8 +44,13 @@ def main():
         save_png(args.out/"synthetic_label.png", gt)
     else:
         gray = read_gray(args.image)
-    tr = trace(illuminate(gray, args.light), cfg)
-    for i, name in enumerate(("gray", "smooth", "background", "dark", "bright", "binary",
+    method = staged_trace if args.method == "staged" else trace
+    tr = method(illuminate(gray, args.light), cfg)
+    candidate = "path" if args.method == "staged" else "binary"
+    if args.method == "staged":
+        save_png(args.out/"strong.png", tr["strong"])
+        save_png(args.out/"local.png", tr["local"])
+    for i, name in enumerate(("gray", "smooth", "background", "dark", "bright", candidate,
                               "support", "density", "peak", "cutoff", "mask"), 1):
         arr = tr[name]
         if name in ("cutoff", "density"):
@@ -54,7 +61,7 @@ def main():
     vis[m] = np.rint(.25*vis[m]+.75*np.array([180, 224, 0])).astype(np.uint8)
     save_png(args.out/"12_overlay.png", vis)
     meta = {"source": args.image.name if args.image else "synthetic",
-            "light": args.light, "settings": asdict(cfg),
+            "method": args.method, "light": args.light, "settings": asdict(cfg),
             "otsu": tr["t_otsu"], "bright_quantile": tr["t_texture"],
             "threshold": tr["threshold"], "support_pixels": int(tr["support"].sum()),
             "crack_pixels": int(m.sum()), "area_fraction": float(m.mean())}

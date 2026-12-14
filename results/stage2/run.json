@@ -1,0 +1,10 @@
+{
+  "workers": 4,
+  "images": 2292,
+  "rows": 137520,
+  "lights": [
+    "original",
+    "step"
+  ],
+  "reference": "staged"
+}
